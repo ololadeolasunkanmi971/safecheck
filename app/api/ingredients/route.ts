@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import {
   askAI,
-  extractIngredientsFromOcrText,
   INGREDIENT_PROMPT,
   isAIConfigured,
   parseJson,
@@ -14,7 +13,6 @@ export async function POST(req: Request) {
   try {
     const form = await req.formData();
     const file = form.get("image") as File | null;
-    const ocrText = (form.get("ocrText") as string | null)?.trim() || "";
     const manualText = (form.get("manualText") as string | null)?.trim() || "";
     const productLookup = (form.get("productLookup") as string | null)?.trim() || "";
     const allergies: string[] = JSON.parse((form.get("allergies") as string) || "[]");
@@ -62,8 +60,18 @@ export async function POST(req: Request) {
       return NextResponse.json(ingredientVerdict(items, allergies));
     }
 
-    // 3. Organizer AI Vision API (if configured)
-    if (file && isAIConfigured()) {
+    // 3. Read ingredient label photo strictly with Gemma 4 Vision via @google/genai
+    if (file) {
+      if (!isAIConfigured()) {
+        return NextResponse.json(
+          {
+            error:
+              "GEMINI_API_KEY is not configured in .env.local. Please add your Google API key to read ingredient photos with Gemma 4.",
+          },
+          { status: 503 }
+        );
+      }
+
       const imageBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       const raw = await askAI({
         prompt: INGREDIENT_PROMPT(allergies),
@@ -71,23 +79,18 @@ export async function POST(req: Request) {
         mimeType: file.type || "image/jpeg",
       });
       const { ingredients } = parseJson<{ ingredients: IngredientItem[] }>(raw);
-      return NextResponse.json(ingredientVerdict(ingredients, allergies));
-    }
 
-    // 4. Real OCR text extracted from photo
-    if (ocrText) {
-      const names = extractIngredientsFromOcrText(ocrText);
-      if (names.length === 0) {
+      if (!Array.isArray(ingredients) || ingredients.length === 0) {
         return NextResponse.json(
           {
             error:
-              "Could not read clear ingredients from the photo. Hold the camera closer to the ingredient list or paste/look up the product name.",
+              "Gemma 4 could not read a clear ingredient list from the photo. Hold the camera closer to the ingredient list and try again.",
           },
           { status: 422 }
         );
       }
-      const items = analyzeIngredientList(names, allergies);
-      return NextResponse.json(ingredientVerdict(items, allergies));
+
+      return NextResponse.json(ingredientVerdict(ingredients, allergies));
     }
 
     return NextResponse.json(
@@ -96,6 +99,16 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     console.error(err);
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("Quota exceeded")) {
+      return NextResponse.json(
+        {
+          error:
+            "Google Gemini/Gemma API returned 429 (Quota limit is 0 for your Google Cloud project in this region). Enable billing on your Google AI Studio project or use an API key from a project with active Generative Language API quota.",
+        },
+        { status: 429 }
+      );
+    }
     return NextResponse.json(
       { error: "Could not process the ingredient check. Please try again." },
       { status: 500 }

@@ -80,7 +80,7 @@ export async function searchNafdacGreenbook(
     headers: {
       "X-Requested-With": "XMLHttpRequest",
       Accept: "application/json",
-      "User-Agent": "CheckAm-ConsumerVerification/1.0",
+      "User-Agent": "Safecheck-ConsumerVerification/1.0",
     },
     cache: "no-store",
   });
@@ -147,7 +147,7 @@ export async function searchSecondaryAuthorities(
       clean
     )}&search_simple=1&action=process&json=1&page_size=3`;
     const offRes = await fetch(offUrl, {
-      headers: { "User-Agent": "CheckAm-ConsumerVerification/1.0" },
+      headers: { "User-Agent": "Safecheck-ConsumerVerification/1.0" },
       cache: "no-store",
     });
     if (offRes.ok) {

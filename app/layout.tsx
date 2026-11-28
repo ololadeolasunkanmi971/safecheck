@@ -3,7 +3,7 @@ import "./globals.css";
 import BottomNav, { TopNav } from "@/components/BottomNav";
 
 export const metadata: Metadata = {
-  title: "CheckAm — Check it before you buy it",
+  title: "Safecheck — Check it before you buy it",
   description:
     "Responsive web app helping Nigerian shoppers check NAFDAC registration, expiry dates, and ingredient allergies in seconds.",
 };
@@ -23,7 +23,7 @@ export default function RootLayout({
         <footer className="hidden md:block border-t border-gray-200 bg-white mt-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
             <div>
-              <strong className="text-[#0E4F4A]">CheckAm</strong> — First-line product &amp; ingredient screening tool for Nigerian shoppers.
+              <strong className="text-[#0E4F4A]">Safecheck</strong> — First-line product &amp; ingredient screening tool for Nigerian shoppers.
             </div>
             <div className="flex items-center gap-4">
               <a

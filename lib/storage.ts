@@ -1,7 +1,7 @@
 import type { HistoryEntry, IngredientResult, ScanResult } from "./types";
 
-const ALLERGIES_KEY = "checkam_allergies";
-const HISTORY_KEY = "checkam_history";
+const ALLERGIES_KEY = "safecheck_allergies";
+const HISTORY_KEY = "safecheck_history";
 
 export function getAllergies(): string[] {
   if (typeof window === "undefined") return [];

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import {
   askAI,
-  extractProductFromOcrText,
   isAIConfigured,
   parseJson,
   SCAN_PROMPT,
@@ -39,7 +38,6 @@ export async function POST(req: Request) {
   try {
     const form = await req.formData();
     const file = form.get("image") as File | null;
-    const ocrText = (form.get("ocrText") as string | null)?.trim() || "";
     const manualNafdac = (form.get("manualNafdac") as string | null)?.trim() || "";
     const manualExpiry = (form.get("manualExpiry") as string | null)?.trim() || "";
     const manualName = (form.get("manualName") as string | null)?.trim() || "";
@@ -54,8 +52,18 @@ export async function POST(req: Request) {
       return NextResponse.json(verdict);
     }
 
-    // 2. If organizer AI Vision API is configured, extract from image via AI
-    if (file && isAIConfigured()) {
+    // 2. Read product image strictly with Gemma 4 Vision via @google/genai
+    if (file) {
+      if (!isAIConfigured()) {
+        return NextResponse.json(
+          {
+            error:
+              "GEMINI_API_KEY is not configured in .env.local. Please add your Google API key to scan product photos with Gemma 4.",
+          },
+          { status: 503 }
+        );
+      }
+
       const imageBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       const raw = await askAI({
         prompt: SCAN_PROMPT,
@@ -67,21 +75,17 @@ export async function POST(req: Request) {
         nafdacNo: string | null;
         expiry: string | null;
       }>(raw);
-      return NextResponse.json(await scanVerdict(extracted));
-    }
 
-    // 3. Real OCR text extracted from the user's photo
-    if (ocrText) {
-      const extracted = extractProductFromOcrText(ocrText);
       if (!extracted.nafdacNo && !extracted.productName) {
         return NextResponse.json(
           {
             error:
-              "We could not detect a clear NAFDAC Registration Number or product name in the photo. Please retake the photo with sharper focus on the NAFDAC number, or type the NAFDAC number / product name directly.",
+              "Gemma 4 could not detect a clear NAFDAC Registration Number or product name in the photo. Please retake the photo with sharper focus.",
           },
           { status: 422 }
         );
       }
+
       return NextResponse.json(await scanVerdict(extracted));
     }
 
@@ -94,10 +98,20 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     console.error(err);
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("Quota exceeded")) {
+      return NextResponse.json(
+        {
+          error:
+            "Google Gemini/Gemma API returned 429 (Quota limit is 0 for your Google Cloud project in this region). Enable billing on your Google AI Studio project or use an API key from a project with active Generative Language API quota.",
+        },
+        { status: 429 }
+      );
+    }
     return NextResponse.json(
       {
         error:
-          "Verification against live NAFDAC records failed. Check your connection or try searching by NAFDAC number / product name.",
+          "Verification failed. Check your connection or try searching by NAFDAC number / product name.",
       },
       { status: 500 }
     );

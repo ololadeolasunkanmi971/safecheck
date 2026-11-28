@@ -1,8 +1,8 @@
-# CheckAm
+# Safecheck
 
 **Check it before you buy it.**
 
-CheckAm is a mobile-first web app that helps Nigerian shoppers check a product in seconds: is it registered, has it expired, and is it safe for me?
+Safecheck is a mobile-first web app that helps Nigerian shoppers check a product in seconds: is it registered, has it expired, and is it safe for me?
 
 Built for a one-day hackathon (10am to 4pm) by a team of three. Stack: **Next.js, Tailwind CSS, and the organizer's AI API**.
 
@@ -20,7 +20,7 @@ Fake, expired, and unregistered products (medicines, food, cosmetics) are a real
 
 ## 2. The solution
 
-The user takes a photo of a pack. AI reads it and CheckAm shows a simple **green, amber, or red** answer, then points the user to the official source to finish the check.
+The user takes a photo of a pack. AI reads it and Safecheck shows a simple **green, amber, or red** answer, then points the user to the official source to finish the check.
 
 | Feature | What it does |
 |---|---|
@@ -40,7 +40,7 @@ The user takes a photo of a pack. AI reads it and CheckAm shows a simple **green
 - AI can misread labels, so the app tells people with serious allergies to read the label themselves.
 - NAFDAC's Greenbook is a public website. We did not find an official public API, so the demo uses our own hand-built product list.
 
-CheckAm is a **first-line screening tool**. It does not replace NAFDAC or SON.
+Safecheck is a **first-line screening tool**. It does not replace NAFDAC or SON.
 
 ## 4. Architecture
 
@@ -66,7 +66,7 @@ JSON answer  -->  Verdict card + links to official sites
 ## 5. Folder structure
 
 ```
-checkam/
+safecheck/
   app/
     layout.tsx
     page.tsx                  Home
@@ -97,8 +97,8 @@ checkam/
 One person (the backend engineer) does this and pushes; the others clone.
 
 ```bash
-npx create-next-app@latest checkam --typescript --tailwind --app --eslint
-cd checkam
+npx create-next-app@latest safecheck --typescript --tailwind --app --eslint
+cd safecheck
 git init && git add . && git commit -m "init"
 # push to a shared GitHub repo, add teammates as collaborators
 ```
@@ -462,7 +462,7 @@ curl -F "image=@label.jpg" -F 'allergies=["peanut"]' http://localhost:3000/api/i
 ## 10. Business model
 
 - **Consumers:** free basic checks, paid plan for families with allergy profiles.
-- **Businesses:** pharmacies and supermarkets pay for a "verified by CheckAm" check at the shelf.
+- **Businesses:** pharmacies and supermarkets pay for a "verified by Safecheck" check at the shelf.
 - **Partnerships:** work with NAFDAC and SON for official data access and verified results.
 
 ## 11. Roadmap after the hackathon

@@ -24,14 +24,13 @@ export default function ScanPage() {
   const [liveMatches, setLiveMatches] = useState<OfficialRecord[]>([]);
   const [totalRecords, setTotalRecords] = useState<number | null>(null);
 
-  const handlePhotoCheck = async (file: File, ocrText: string) => {
+  const handlePhotoCheck = async (file: File) => {
     setLoading(true);
     setError(null);
     try {
       const resized = await shrinkImage(file);
       const form = new FormData();
       form.append("image", resized, "photo.jpg");
-      if (ocrText) form.append("ocrText", ocrText);
 
       const res = await fetch("/api/scan", { method: "POST", body: form });
       const data = await res.json();
@@ -151,7 +150,7 @@ export default function ScanPage() {
               mode === "photo" ? "bg-white text-[#0E4F4A] shadow-sm" : "text-gray-600"
             }`}
           >
-            Photo OCR Scan
+            Gemma 4 Photo Scan
           </button>
         </div>
       </div>
@@ -220,9 +219,9 @@ export default function ScanPage() {
             </form>
           ) : (
             <PhotoPicker
-              label="Take or upload a photo of the NAFDAC number & expiry date"
-              helperText="Reads the label with OCR/AI and checks the live NAFDAC Greenbook."
-              buttonText="Scan & Verify with NAFDAC"
+              label="Take or upload a photo of the product pack"
+              helperText="Gemma 4 Vision reads the product name, NAFDAC number & expiry date from the image and checks the live NAFDAC Greenbook."
+              buttonText="Scan with Gemma 4 & Verify"
               loading={loading}
               onCheck={handlePhotoCheck}
             />

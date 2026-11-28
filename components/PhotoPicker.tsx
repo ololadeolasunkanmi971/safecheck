@@ -7,41 +7,8 @@ type PhotoPickerProps = {
   helperText?: string;
   buttonText?: string;
   loading?: boolean;
-  onCheck: (file: File, ocrText: string) => void;
+  onCheck: (file: File) => void;
 };
-
-declare global {
-  interface Window {
-    Tesseract?: {
-      recognize: (
-        image: File | Blob | string,
-        lang: string
-      ) => Promise<{ data: { text: string } }>;
-    };
-  }
-}
-
-async function runBrowserOcr(file: File): Promise<string> {
-  if (typeof window === "undefined") return "";
-  try {
-    if (!window.Tesseract) {
-      await new Promise<void>((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src =
-          "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-        script.async = true;
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Failed to load OCR engine"));
-        document.head.appendChild(script);
-      });
-    }
-    if (!window.Tesseract) return "";
-    const result = await window.Tesseract.recognize(file, "eng");
-    return result?.data?.text || "";
-  } catch {
-    return "";
-  }
-}
 
 export default function PhotoPicker({
   label = "Take or upload a clear photo",
@@ -58,7 +25,6 @@ export default function PhotoPicker({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [ocrRunning, setOcrRunning] = useState(false);
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -127,18 +93,12 @@ export default function PhotoPicker({
     setPreviewUrl(URL.createObjectURL(selected));
   };
 
-  const handleRunCheck = async () => {
+  const handleRunCheck = () => {
     if (!file) return;
-    setOcrRunning(true);
-    try {
-      const extractedText = await runBrowserOcr(file);
-      onCheck(file, extractedText);
-    } finally {
-      setOcrRunning(false);
-    }
+    onCheck(file);
   };
 
-  const busy = loading || ocrRunning;
+  const busy = loading;
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
@@ -294,9 +254,7 @@ export default function PhotoPicker({
               {busy ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  {ocrRunning
-                    ? "Reading label text..."
-                    : "Querying NAFDAC Greenbook..."}
+                  Analyzing image with Gemma 4...
                 </>
               ) : (
                 buttonText

@@ -22,7 +22,7 @@ export default function IngredientsPage() {
     setAllergies(getAllergies());
   }, []);
 
-  const handlePhotoCheck = async (file: File, ocrText: string) => {
+  const handlePhotoCheck = async (file: File) => {
     setLoading(true);
     setError(null);
     try {
@@ -30,7 +30,6 @@ export default function IngredientsPage() {
       const form = new FormData();
       form.append("image", resized, "label.jpg");
       form.append("allergies", JSON.stringify(allergies));
-      if (ocrText) form.append("ocrText", ocrText);
 
       const res = await fetch("/api/ingredients", { method: "POST", body: form });
       const data = await res.json();
@@ -128,7 +127,7 @@ export default function IngredientsPage() {
               mode === "photo" ? "bg-white text-[#0E4F4A] shadow-sm" : "text-gray-600"
             }`}
           >
-            Photo OCR
+            Gemma 4 Photo
           </button>
           <button
             type="button"
@@ -206,8 +205,8 @@ export default function IngredientsPage() {
           ) : mode === "photo" ? (
             <PhotoPicker
               label="Take or upload a photo of the ingredient list"
-              helperText="Extracts text from your photo with OCR and screens for allergens."
-              buttonText="Scan & Check Ingredients"
+              helperText="Gemma 4 Vision reads the ingredient label image and screens every ingredient against your allergies."
+              buttonText="Read with Gemma 4 & Check"
               loading={loading}
               onCheck={handlePhotoCheck}
             />

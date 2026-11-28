@@ -66,7 +66,7 @@ export function TopNav() {
           </div>
           <div>
             <span className="text-lg font-extrabold tracking-tight block leading-none">
-              CheckAm
+              Safecheck
             </span>
             <span className="text-[11px] text-emerald-100 block mt-0.5">
               Check it before you buy it
