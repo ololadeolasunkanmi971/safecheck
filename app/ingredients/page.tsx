@@ -6,7 +6,13 @@ import PhotoPicker from "@/components/PhotoPicker";
 import VerdictCard from "@/components/VerdictCard";
 import IngredientRow from "@/components/IngredientRow";
 import OfficialLinks from "@/components/OfficialLinks";
-import { addIngredientHistory, getAllergies, shrinkImage } from "@/lib/storage";
+import {
+  addIngredientHistory,
+  getAllergies,
+  SAFECHECK_DATA_EVENT,
+  shrinkImage,
+  syncWithDatabase,
+} from "@/lib/storage";
 import type { IngredientResult } from "@/lib/types";
 
 export default function IngredientsPage() {
@@ -19,7 +25,13 @@ export default function IngredientsPage() {
   const [manualText, setManualText] = useState("");
 
   useEffect(() => {
-    setAllergies(getAllergies());
+    const refresh = () => setAllergies(getAllergies());
+    refresh();
+    syncWithDatabase().then((u) => {
+      if (u) setAllergies(u.allergies);
+    });
+    window.addEventListener(SAFECHECK_DATA_EVENT, refresh);
+    return () => window.removeEventListener(SAFECHECK_DATA_EVENT, refresh);
   }, []);
 
   const handlePhotoCheck = async (file: File) => {
@@ -97,11 +109,11 @@ export default function IngredientsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#1B8A4B] bg-[#DDF3E5] px-2.5 py-1 rounded-full mb-1.5">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[#1B8A4B] bg-[#DDF3E5] px-2.5 py-1 rounded-full mb-1.5">
             <span className="w-2 h-2 rounded-full bg-[#1B8A4B] animate-pulse" />
             Live NAFDAC Greenbook &amp; OpenFoodFacts Composition Check
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">
             Ingredient &amp; Allergy Check
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
@@ -144,7 +156,7 @@ export default function IngredientsPage() {
       {/* Active Allergy Banner */}
       <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-          <span className="font-bold text-gray-700">Active Allergy Profile:</span>
+          <span className="font-medium text-gray-700">Active Allergy Profile:</span>
           {allergies.length ? (
             allergies.map((a) => (
               <span
@@ -177,7 +189,7 @@ export default function IngredientsPage() {
               className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4"
             >
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
                   Fetch Official Ingredients from NAFDAC Greenbook or OpenFoodFacts
                 </label>
                 <input
@@ -216,7 +228,7 @@ export default function IngredientsPage() {
               className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4"
             >
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
                   Type or paste comma-separated ingredients from a label
                 </label>
                 <textarea
@@ -255,7 +267,7 @@ export default function IngredientsPage() {
               />
 
               <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500">
                   Screened Ingredients ({result.ingredients.length})
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -278,7 +290,7 @@ export default function IngredientsPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
                 </svg>
               </div>
-              <h3 className="text-base font-bold text-gray-800">
+              <h3 className="text-base font-medium text-gray-800">
                 Official Composition &amp; Label Screening
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">

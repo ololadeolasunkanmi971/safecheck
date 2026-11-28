@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112" role="img" aria-label="SafeCheck Icon">
+  <defs>
+    <style>
+      .navy { fill: #0E2338; }
+      .teal { fill: #0F6A58; }
+      .white { fill: #FFFFFF; }
+    </style>
+  </defs>
+
+  <g transform="translate(4, 2)">
+    <path class="navy" d="M52 2 C72 2 90 10 98 16 L98 54 C98 83 76 101 52 108 C28 101 6 83 6 54 L6 16 C14 10 32 2 52 2 Z"/>
+    <path class="white" d="M52 12 C68 12 82 18 88 23 L88 53 C88 76 70 91 52 97 C34 91 16 76 16 53 L16 23 C22 18 36 12 52 12 Z"/>
+
+    <g stroke="#0F6A58" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M24 34 L24 25 L34 25"/>
+      <path d="M80 34 L80 25 L70 25"/>
+      <path d="M24 58 L24 67 L34 67"/>
+    </g>
+
+    <g class="navy">
+      <rect x="30" y="31" width="3.5" height="27" rx="1"/>
+      <rect x="36.5" y="31" width="4.5" height="27" rx="1"/>
+      <rect x="44" y="31" width="3" height="27" rx="1"/>
+      <rect x="50" y="31" width="5" height="27" rx="1"/>
+      <rect x="58" y="31" width="3" height="27" rx="1"/>
+      <rect x="64" y="31" width="4.5" height="27" rx="1"/>
+      <rect x="71" y="31" width="3.5" height="27" rx="1"/>
+    </g>
+
+    <path d="M40 70 L53 83 L93 45" stroke="#FFFFFF" stroke-width="19" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M40 70 L53 83 L93 45" stroke="#0F6A58" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

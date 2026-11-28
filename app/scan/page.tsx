@@ -120,11 +120,11 @@ export default function ScanPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#1B8A4B] bg-[#DDF3E5] px-2.5 py-1 rounded-full mb-1.5">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[#1B8A4B] bg-[#DDF3E5] px-2.5 py-1 rounded-full mb-1.5">
             <span className="w-2 h-2 rounded-full bg-[#1B8A4B] animate-pulse" />
             Connected to Live NAFDAC Greenbook &amp; OpenFDA / OpenFoodFacts
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">
             Official Product Registration &amp; Expiry Check
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
@@ -166,7 +166,7 @@ export default function ScanPage() {
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
                     NAFDAC Registration No.
                   </label>
                   <input
@@ -178,7 +178,7 @@ export default function ScanPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
                     Or Product / Brand Name
                   </label>
                   <input
@@ -191,7 +191,7 @@ export default function ScanPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label className="block text-xs font-medium text-gray-700 mb-1">
                   Package Expiry Date (optional, MM/YYYY)
                 </label>
                 <input
@@ -231,7 +231,7 @@ export default function ScanPage() {
           <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500">
                   Live NAFDAC Greenbook Directory Search
                 </h3>
                 <p className="text-xs text-gray-400 mt-0.5">
@@ -239,7 +239,7 @@ export default function ScanPage() {
                 </p>
               </div>
               {totalRecords !== null && (
-                <span className="text-[11px] bg-[#E6F2F1] text-[#0E4F4A] font-bold px-2.5 py-1 rounded-full">
+                <span className="text-[11px] bg-[#E6F2F1] text-[#0E4F4A] font-medium px-2.5 py-1 rounded-full">
                   {totalRecords.toLocaleString()} NAFDAC records
                 </span>
               )}
@@ -270,7 +270,7 @@ export default function ScanPage() {
                     className="py-2.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-gray-900 truncate">
+                      <div className="font-medium text-gray-900 truncate">
                         {m.productName} {m.strength ? `(${m.strength})` : ""}
                       </div>
                       <div className="text-gray-500 truncate">
@@ -310,7 +310,7 @@ export default function ScanPage() {
               {/* Summary Grid */}
               <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-gray-400">
                     Official Verification Summary
                   </h4>
                   <span className="text-[11px] font-semibold text-[#0E4F4A] bg-[#E6F2F1] px-2.5 py-0.5 rounded-full">
@@ -321,19 +321,19 @@ export default function ScanPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
                     <span className="text-xs text-gray-500 block">Product</span>
-                    <span className="font-bold text-sm text-gray-900 mt-0.5 block">
+                    <span className="font-medium text-sm text-gray-900 mt-0.5 block">
                       {result.product}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
                     <span className="text-xs text-gray-500 block">NAFDAC Reg. No.</span>
-                    <span className="font-mono font-bold text-sm text-gray-900 mt-0.5 block">
+                    <span className="font-mono font-medium text-sm text-gray-900 mt-0.5 block">
                       {result.nafdacNo}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
                     <span className="text-xs text-gray-500 block">Expiry / License</span>
-                    <span className="font-bold text-sm text-gray-900 mt-0.5 block">
+                    <span className="font-medium text-sm text-gray-900 mt-0.5 block">
                       {result.expiry}
                     </span>
                   </div>
@@ -342,7 +342,7 @@ export default function ScanPage() {
                 {/* Detailed Official NAFDAC Greenbook Dossier */}
                 {result.officialRecord && (
                   <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
-                    <div className="font-bold text-gray-700 uppercase tracking-wider text-[11px]">
+                    <div className="font-medium text-gray-700 uppercase tracking-wider text-[11px]">
                       Official {result.officialRecord.source} Dossier
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -408,7 +408,7 @@ export default function ScanPage() {
                           href={result.officialRecord.smpcUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0E4F4A] hover:underline"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0E4F4A] hover:underline"
                         >
                           View Official NAFDAC SmPC Document (PDF) &rarr;
                         </a>
@@ -421,7 +421,7 @@ export default function ScanPage() {
               {/* Related / Alternative Official Matches */}
               {result.alternativeMatches && result.alternativeMatches.length > 0 && (
                 <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-gray-500">
                     Related Official Records Found ({result.alternativeMatches.length})
                   </h4>
                   <div className="divide-y divide-gray-100 text-xs">
@@ -431,7 +431,7 @@ export default function ScanPage() {
                         className="py-2.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <div className="font-bold text-gray-900 truncate">
+                          <div className="font-medium text-gray-900 truncate">
                             {alt.productName}{" "}
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 ml-1">
                               {alt.source}
@@ -463,7 +463,7 @@ export default function ScanPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <h3 className="text-base font-bold text-gray-800">
+              <h3 className="text-base font-medium text-gray-800">
                 Real-Time Official NAFDAC Verification
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
