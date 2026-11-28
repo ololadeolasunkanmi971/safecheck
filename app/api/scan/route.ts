@@ -1,49 +1,104 @@
 import { NextResponse } from "next/server";
-import { askAI, SCAN_PROMPT, SCAN_MOCK, SCAN_MOCK_PRESETS, parseJson } from "@/lib/ai";
+import {
+  askAI,
+  extractProductFromOcrText,
+  isAIConfigured,
+  parseJson,
+  SCAN_PROMPT,
+} from "@/lib/ai";
+import { searchNafdacGreenbook } from "@/lib/products";
 import { scanVerdict } from "@/lib/verdict";
 
+/**
+ * GET /api/scan?q=<query>
+ * Live search endpoint querying the official NAFDAC Greenbook in real time.
+ */
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const q = searchParams.get("q")?.trim() || "";
+    if (!q) {
+      return NextResponse.json({ totalInDatabase: 0, matches: [] });
+    }
+    const data = await searchNafdacGreenbook(q, 15);
+    return NextResponse.json(data);
+  } catch (err) {
+    console.error("Live NAFDAC Greenbook query failed:", err);
+    return NextResponse.json(
+      { error: "Could not reach the official NAFDAC Greenbook portal." },
+      { status: 502 }
+    );
+  }
+}
+
+/**
+ * POST /api/scan
+ * Verifies a product by photo (via organizer AI or client OCR text) or direct NAFDAC number / product name against live official NAFDAC Greenbook records.
+ */
 export async function POST(req: Request) {
   try {
     const form = await req.formData();
     const file = form.get("image") as File | null;
-    const preset = (form.get("preset") as string | null) || "";
+    const ocrText = (form.get("ocrText") as string | null)?.trim() || "";
     const manualNafdac = (form.get("manualNafdac") as string | null)?.trim() || "";
     const manualExpiry = (form.get("manualExpiry") as string | null)?.trim() || "";
     const manualName = (form.get("manualName") as string | null)?.trim() || "";
 
-    // Direct manual verification path (no photo needed)
-    if (manualNafdac) {
-      return NextResponse.json(
-        scanVerdict({
-          productName: manualName || null,
-          nafdacNo: manualNafdac,
-          expiry: manualExpiry || null,
-        })
-      );
+    // 1. Direct manual verification against live NAFDAC Greenbook & secondary authorities
+    if (manualNafdac || manualName) {
+      const verdict = await scanVerdict({
+        productName: manualName || null,
+        nafdacNo: manualNafdac || null,
+        expiry: manualExpiry || null,
+      });
+      return NextResponse.json(verdict);
     }
 
-    if (!file) {
-      return NextResponse.json({ error: "No image sent" }, { status: 400 });
+    // 2. If organizer AI Vision API is configured, extract from image via AI
+    if (file && isAIConfigured()) {
+      const imageBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+      const raw = await askAI({
+        prompt: SCAN_PROMPT,
+        imageBase64,
+        mimeType: file.type || "image/jpeg",
+      });
+      const extracted = parseJson<{
+        productName: string | null;
+        nafdacNo: string | null;
+        expiry: string | null;
+      }>(raw);
+      return NextResponse.json(await scanVerdict(extracted));
     }
 
-    const imageBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    const mockPayload = SCAN_MOCK_PRESETS[preset] ?? SCAN_MOCK;
-    const raw = await askAI({
-      prompt: SCAN_PROMPT,
-      imageBase64,
-      mimeType: file.type || "image/jpeg",
-      mock: mockPayload,
-    });
-    const data = parseJson<{
-      productName: string | null;
-      nafdacNo: string | null;
-      expiry: string | null;
-    }>(raw);
-    return NextResponse.json(scanVerdict(data));
+    // 3. Real OCR text extracted from the user's photo
+    if (ocrText) {
+      const extracted = extractProductFromOcrText(ocrText);
+      if (!extracted.nafdacNo && !extracted.productName) {
+        return NextResponse.json(
+          {
+            error:
+              "We could not detect a clear NAFDAC Registration Number or product name in the photo. Please retake the photo with sharper focus on the NAFDAC number, or type the NAFDAC number / product name directly.",
+          },
+          { status: 422 }
+        );
+      }
+      return NextResponse.json(await scanVerdict(extracted));
+    }
+
+    return NextResponse.json(
+      {
+        error:
+          "Please provide a clear photo or enter a NAFDAC number / product name to verify against official NAFDAC Greenbook records.",
+      },
+      { status: 400 }
+    );
   } catch (err) {
     console.error(err);
     return NextResponse.json(
-      { error: "Could not read the photo. Try again with better light." },
+      {
+        error:
+          "Verification against live NAFDAC records failed. Check your connection or try searching by NAFDAC number / product name.",
+      },
       { status: 500 }
     );
   }

@@ -2,71 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import PhotoPicker, { type SamplePack } from "@/components/PhotoPicker";
+import PhotoPicker from "@/components/PhotoPicker";
 import VerdictCard from "@/components/VerdictCard";
 import IngredientRow from "@/components/IngredientRow";
 import OfficialLinks from "@/components/OfficialLinks";
 import { addIngredientHistory, getAllergies, shrinkImage } from "@/lib/storage";
 import type { IngredientResult } from "@/lib/types";
 
-const INGREDIENT_SAMPLES: SamplePack[] = [
-  {
-    id: "peanut_snack",
-    label: "1. Chin-Chin Snack (Contains Peanut)",
-    title: "CRUNCHY CHIN-CHIN SNACK",
-    subtitle: "Triggers Peanut Allergy (Red)",
-    lines: [
-      "INGREDIENTS:",
-      "Wheat flour, Roasted Peanut Paste,",
-      "Refined cane sugar, Iodized salt,",
-      "Sodium benzoate (E211).",
-    ],
-    accentColor: "#C2372F",
-  },
-  {
-    id: "dairy_drink",
-    label: "2. Malt & Milk Drink",
-    title: "CHOCO-MALT FOOD DRINK",
-    subtitle: "Contains Milk, Soy & Gluten (Amber/Red)",
-    lines: [
-      "INGREDIENTS:",
-      "Whole Milk Powder, Malted Barley,",
-      "Soy Lecithin (E322), Cocoa Powder,",
-      "Vitamins B6 & B12.",
-    ],
-    accentColor: "#B7791F",
-  },
-  {
-    id: "clean_water",
-    label: "3. Table Water Minerals",
-    title: "EVA TABLE WATER 75cl",
-    subtitle: "No Allergens or Preservatives (Green)",
-    lines: [
-      "COMPOSITION:",
-      "Purified Water, Calcium Chloride,",
-      "Magnesium Sulfate,",
-      "Sodium Bicarbonate.",
-    ],
-    accentColor: "#1B8A4B",
-  },
-];
-
 export default function IngredientsPage() {
-  const [mode, setMode] = useState<"photo" | "manual">("photo");
+  const [mode, setMode] = useState<"authority" | "photo" | "manual">("authority");
   const [allergies, setAllergies] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<IngredientResult | null>(null);
-  const [preset, setPreset] = useState<string>("peanut_snack");
-  const [manualText, setManualText] = useState(
-    "Wheat flour, Roasted peanut oil, Sugar, Sodium benzoate, Salt"
-  );
+  const [productQuery, setProductQuery] = useState("");
+  const [manualText, setManualText] = useState("");
 
   useEffect(() => {
     setAllergies(getAllergies());
   }, []);
 
-  const handlePhotoCheck = async (file: File) => {
+  const handlePhotoCheck = async (file: File, ocrText: string) => {
     setLoading(true);
     setError(null);
     try {
@@ -74,12 +30,36 @@ export default function IngredientsPage() {
       const form = new FormData();
       form.append("image", resized, "label.jpg");
       form.append("allergies", JSON.stringify(allergies));
-      form.append("preset", preset);
+      if (ocrText) form.append("ocrText", ocrText);
 
       const res = await fetch("/api/ingredients", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok || data.error) {
         throw new Error(data.error || "Could not read the label.");
+      }
+      setResult(data as IngredientResult);
+      addIngredientHistory(data as IngredientResult);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAuthorityLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!productQuery.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("productLookup", productQuery.trim());
+      form.append("allergies", JSON.stringify(allergies));
+
+      const res = await fetch("/api/ingredients", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || "Could not find product ingredients.");
       }
       setResult(data as IngredientResult);
       addIngredientHistory(data as IngredientResult);
@@ -118,33 +98,46 @@ export default function IngredientsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#1B8A4B] bg-[#DDF3E5] px-2.5 py-1 rounded-full mb-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#1B8A4B] animate-pulse" />
+            Live NAFDAC Greenbook &amp; OpenFoodFacts Composition Check
+          </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
             Ingredient &amp; Allergy Check
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Snap the ingredient list on the back of the pack or paste ingredients to check against your allergies.
+            Fetch official active ingredients from NAFDAC Greenbook / OpenFoodFacts, scan a photo with OCR, or paste ingredients.
           </p>
         </div>
 
         {/* Mode Switcher */}
-        <div className="inline-grid grid-cols-2 bg-gray-200/80 p-1 rounded-xl text-xs font-semibold self-start sm:self-auto">
+        <div className="inline-grid grid-cols-3 bg-gray-200/80 p-1 rounded-xl text-xs font-semibold self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setMode("authority")}
+            className={`px-3 py-2 rounded-lg transition ${
+              mode === "authority" ? "bg-white text-[#0E4F4A] shadow-sm" : "text-gray-600"
+            }`}
+          >
+            Official Lookup
+          </button>
           <button
             type="button"
             onClick={() => setMode("photo")}
-            className={`px-4 py-2 rounded-lg transition ${
+            className={`px-3 py-2 rounded-lg transition ${
               mode === "photo" ? "bg-white text-[#0E4F4A] shadow-sm" : "text-gray-600"
             }`}
           >
-            Photo Scan
+            Photo OCR
           </button>
           <button
             type="button"
             onClick={() => setMode("manual")}
-            className={`px-4 py-2 rounded-lg transition ${
+            className={`px-3 py-2 rounded-lg transition ${
               mode === "manual" ? "bg-white text-[#0E4F4A] shadow-sm" : "text-gray-600"
             }`}
           >
-            Paste Ingredients
+            Paste List
           </button>
         </div>
       </div>
@@ -163,7 +156,9 @@ export default function IngredientsPage() {
               </span>
             ))
           ) : (
-            <span className="text-gray-400">No allergies set</span>
+            <span className="text-gray-400">
+              No allergies saved yet (add yours in Allergy Profile)
+            </span>
           )}
         </div>
         <Link
@@ -174,17 +169,46 @@ export default function IngredientsPage() {
         </Link>
       </div>
 
-      {/* Responsive 2-Column Layout on Desktop */}
+      {/* Responsive 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-6 space-y-6">
-          {mode === "photo" ? (
+          {mode === "authority" ? (
+            <form
+              onSubmit={handleAuthorityLookup}
+              className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  Fetch Official Ingredients from NAFDAC Greenbook or OpenFoodFacts
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={productQuery}
+                  onChange={(e) => setProductQuery(e.target.value)}
+                  placeholder="Enter product name or NAFDAC No. (e.g. Ibucap, Milo, Indomie, B4-4561)"
+                  className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0E4F4A]"
+                />
+                <p className="text-xs text-gray-400 mt-1.5">
+                  Pulls the registered composition directly from NAFDAC Greenbook (for drugs) or OpenFoodFacts (for food &amp; drinks) and screens every ingredient against your allergies.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0E4F4A] text-white text-sm font-semibold hover:bg-[#093834] disabled:opacity-50"
+              >
+                {loading
+                  ? "Fetching Official Composition..."
+                  : "Fetch & Check Official Ingredients"}
+              </button>
+            </form>
+          ) : mode === "photo" ? (
             <PhotoPicker
               label="Take or upload a photo of the ingredient list"
-              helperText="Hold steady so small ingredient text is readable."
-              buttonText="Check Ingredients"
+              helperText="Extracts text from your photo with OCR and screens for allergens."
+              buttonText="Scan & Check Ingredients"
               loading={loading}
-              samples={INGREDIENT_SAMPLES}
-              onSelectSample={(id) => setPreset(id)}
               onCheck={handlePhotoCheck}
             />
           ) : (
@@ -194,13 +218,14 @@ export default function IngredientsPage() {
             >
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                  Type or paste comma-separated ingredients
+                  Type or paste comma-separated ingredients from a label
                 </label>
                 <textarea
                   rows={5}
+                  required
                   value={manualText}
                   onChange={(e) => setManualText(e.target.value)}
-                  placeholder="e.g. Wheat flour, Peanut oil, Sugar, Sodium benzoate"
+                  placeholder="Paste ingredient list here..."
                   className="w-full rounded-xl border border-gray-300 p-3 text-sm focus:outline-none focus:border-[#0E4F4A]"
                 />
               </div>
@@ -232,7 +257,7 @@ export default function IngredientsPage() {
 
               <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                  Detected Ingredients ({result.ingredients.length})
+                  Screened Ingredients ({result.ingredients.length})
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {result.ingredients.map((item, idx) => (
@@ -242,7 +267,7 @@ export default function IngredientsPage() {
               </div>
 
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed">
-                <strong>Safety note:</strong> AI can misread curved or tiny labels. If you have a severe allergy, always read the physical package label yourself.
+                <strong>Safety note:</strong> Always inspect the physical package label yourself if you have a life-threatening allergy.
               </div>
 
               <OfficialLinks />
@@ -255,10 +280,10 @@ export default function IngredientsPage() {
                 </svg>
               </div>
               <h3 className="text-base font-bold text-gray-800">
-                Ready to screen ingredients
+                Official Composition &amp; Label Screening
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
-                Select a photo, try a built-in demo label on the left, or switch to Paste Ingredients to see a breakdown of allergens and additives here.
+                Look up any product&apos;s official ingredients from NAFDAC Greenbook or OpenFoodFacts, scan a physical label photo with OCR, or paste an ingredient list.
               </p>
             </div>
           )}

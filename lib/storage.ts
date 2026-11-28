@@ -3,16 +3,11 @@ import type { HistoryEntry, IngredientResult, ScanResult } from "./types";
 const ALLERGIES_KEY = "checkam_allergies";
 const HISTORY_KEY = "checkam_history";
 
-const DEFAULT_ALLERGIES = ["Peanut"];
-
 export function getAllergies(): string[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(ALLERGIES_KEY);
-    if (!raw) {
-      window.localStorage.setItem(ALLERGIES_KEY, JSON.stringify(DEFAULT_ALLERGIES));
-      return DEFAULT_ALLERGIES;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -64,7 +59,7 @@ export function addScanHistory(result: ScanResult): void {
     timestamp: new Date().toISOString(),
     verdict: result.verdict,
     title: result.product !== "Unknown" ? result.product : result.title,
-    subtitle: `NAFDAC: ${result.nafdacNo} • Exp: ${result.expiry}`,
+    subtitle: `NAFDAC: ${result.nafdacNo} • ${result.authorityChecked}`,
     details: result,
   };
   const updated = [entry, ...getHistory()].slice(0, 30);
@@ -99,6 +94,6 @@ export async function shrinkImage(file: File, maxSize = 1280): Promise<Blob> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve) =>
-    canvas.toBlob((b) => resolve(b || file), "image/jpeg", 0.8)
+    canvas.toBlob((b) => resolve(b || file), "image/jpeg", 0.85)
   );
 }

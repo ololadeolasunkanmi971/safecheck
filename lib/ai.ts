@@ -1,30 +1,39 @@
-type AskArgs = { prompt: string; imageBase64?: string; mimeType?: string; mock?: string };
+type AskArgs = { prompt: string; imageBase64?: string; mimeType?: string };
 
-export async function askAI({ prompt, imageBase64, mimeType, mock }: AskArgs): Promise<string> {
-  if (process.env.AI_MOCK === "true" && mock) return mock;
+export function isAIConfigured(): boolean {
+  const url = process.env.AI_API_URL?.trim();
+  const key = process.env.AI_API_KEY?.trim();
+  return Boolean(
+    url &&
+      key &&
+      url !== "paste_the_endpoint_from_the_organizer" &&
+      key !== "paste_the_key_from_the_organizer"
+  );
+}
+
+export async function askAI({ prompt, imageBase64, mimeType }: AskArgs): Promise<string> {
   return callOrganizerAPI({ prompt, imageBase64, mimeType });
 }
 
-// ===========================================================
-// AI ENGINEER: fill this in using the organizer's guidelines.
-// It must return the model's reply as a plain string.
-// ===========================================================
-async function callOrganizerAPI(args: { prompt: string; imageBase64?: string; mimeType?: string }): Promise<string> {
-  const apiUrl = process.env.AI_API_URL;
-  const apiKey = process.env.AI_API_KEY;
+async function callOrganizerAPI(args: {
+  prompt: string;
+  imageBase64?: string;
+  mimeType?: string;
+}): Promise<string> {
+  const apiUrl = process.env.AI_API_URL?.trim();
+  const apiKey = process.env.AI_API_KEY?.trim();
 
   if (!apiUrl || !apiKey) {
-    throw new Error("Missing AI_API_URL or AI_API_KEY in environment variables.");
+    throw new Error("AI_API_URL and AI_API_KEY are not configured.");
   }
 
   const res = await fetch(apiUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`, // change if the organizer uses a different header
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      // OpenAI-compatible vision payload default; customize if organizer format differs
       messages: [
         {
           role: "user",
@@ -46,7 +55,6 @@ async function callOrganizerAPI(args: { prompt: string; imageBase64?: string; mi
 
   if (!res.ok) throw new Error(`AI API error ${res.status}`);
   const data = await res.json();
-  // Return text from OpenAI-style or plain response format
   return (
     data?.choices?.[0]?.message?.content ??
     data?.text ??
@@ -55,10 +63,64 @@ async function callOrganizerAPI(args: { prompt: string; imageBase64?: string; mi
   );
 }
 
-// The model sometimes wraps JSON in ```json fences. This removes them.
 export function parseJson<T>(raw: string): T {
   const clean = raw.replace(/```json|```/g, "").trim();
   return JSON.parse(clean) as T;
+}
+
+/**
+ * Extracts NAFDAC Registration Number, Expiry Date, and Product Name from raw OCR text
+ * when the user scans a real photo without an external AI Vision API key configured.
+ */
+export function extractProductFromOcrText(ocrText: string): {
+  productName: string | null;
+  nafdacNo: string | null;
+  expiry: string | null;
+} {
+  const text = ocrText.replace(/\r/g, "\n");
+
+  // Match NAFDAC number patterns like A4-1234, B4-6718, 04-1234, A11-100236, etc.
+  const nafdacRegex =
+    /(?:NAFDAC\s*(?:REG\.?|NO\.?|NUMBER)?\s*[:\-]?\s*)?(\b(?:[A-Z]{1,2}\d{1,2}|\d{2,3})\s*-\s*\d{3,7}[A-Z]?\b)/i;
+  const nafdacMatch = text.match(nafdacRegex);
+  const nafdacNo = nafdacMatch ? nafdacMatch[1].replace(/\s+/g, "").toUpperCase() : null;
+
+  // Match Expiry date patterns like EXP: 03/2027, EXP 12-2026, 2026-12-01
+  const expRegex =
+    /(?:EXP(?:IRY|IRES)?\.?\s*(?:DATE)?\s*[:\-]?\s*)?(\b(?:0[1-9]|1[0-2])[\/\-]\d{4}\b|\b20\d{2}[\/\-](?:0[1-9]|1[0-2])(?:[\/\-]\d{1,2})?\b)/i;
+  const expMatch = text.match(expRegex);
+  let expiry: string | null = null;
+  if (expMatch) {
+    expiry = expMatch[1].replace("-", "/");
+  }
+
+  // Extract a likely product name line from OCR text
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        l.length >= 4 &&
+        !/nafdac|exp|mfg|batch|lot|date|reg\.?\s*no/i.test(l)
+    );
+  const productName = lines[0] ? lines[0].slice(0, 80) : null;
+
+  return { productName, nafdacNo, expiry };
+}
+
+/**
+ * Parses an ingredient list from raw OCR text.
+ */
+export function extractIngredientsFromOcrText(ocrText: string): string[] {
+  const cleaned = ocrText
+    .replace(/^[\s\S]*?(?:ingredients?|composition)\s*[:\-]\s*/i, "")
+    .replace(/\r?\n/g, " ")
+    .replace(/\.\s*$/, "");
+
+  return cleaned
+    .split(/[,;•]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && s.length <= 65);
 }
 
 export const SCAN_PROMPT = `You are reading a photo of a product package sold in Nigeria.
@@ -79,71 +141,3 @@ Rules:
 - flag "warn" for common allergens the user did not list, or additives worth knowing about (for example preservatives, high fat or high sugar). note: a short reason, 3 words or fewer.
 - flag "ok" for everything else. note: "OK".
 - Never guess. If you cannot read the list, return {"ingredients": []}.`;
-
-// Fake answers used when AI_MOCK=true
-export const SCAN_MOCK = JSON.stringify({
-  productName: "Paracetamol 500mg Tablets",
-  nafdacNo: "A4-1234",
-  expiry: "03/2028",
-});
-
-export const SCAN_MOCK_PRESETS: Record<string, string> = {
-  registered: JSON.stringify({
-    productName: "Paracetamol 500mg Tablets",
-    nafdacNo: "A4-1234",
-    expiry: "03/2028",
-  }),
-  expired: JSON.stringify({
-    productName: "Vitamin C 1000mg Chewable",
-    nafdacNo: "B1-5678",
-    expiry: "01/2023",
-  }),
-  unclear_expiry: JSON.stringify({
-    productName: "Milo Activ-Go Food Drink 400g",
-    nafdacNo: "01-0452",
-    expiry: null,
-  }),
-  unregistered: JSON.stringify({
-    productName: "QuickCure Miracle Capsule",
-    nafdacNo: "X9-9999",
-    expiry: "08/2028",
-  }),
-};
-
-export const INGREDIENT_MOCK = JSON.stringify({
-  ingredients: [
-    { name: "Wheat flour", flag: "ok", note: "OK" },
-    { name: "Peanut oil", flag: "warn", note: "Common allergen" },
-    { name: "Sodium benzoate", flag: "warn", note: "Preservative" },
-    { name: "Sugar", flag: "ok", note: "OK" },
-  ],
-});
-
-export const INGREDIENT_MOCK_PRESETS: Record<string, string> = {
-  peanut_snack: JSON.stringify({
-    ingredients: [
-      { name: "Wheat flour", flag: "ok", note: "OK" },
-      { name: "Roasted Peanut Paste", flag: "warn", note: "Common allergen" },
-      { name: "Sodium benzoate (E211)", flag: "warn", note: "Preservative" },
-      { name: "Refined cane sugar", flag: "warn", note: "High sugar" },
-      { name: "Iodized salt", flag: "ok", note: "OK" },
-    ],
-  }),
-  dairy_drink: JSON.stringify({
-    ingredients: [
-      { name: "Whole Milk Powder", flag: "warn", note: "Dairy allergen" },
-      { name: "Malted Barley Extract", flag: "warn", note: "Contains gluten" },
-      { name: "Soy Lecithin (E322)", flag: "warn", note: "Soy emulsifier" },
-      { name: "Cocoa Powder", flag: "ok", note: "OK" },
-      { name: "Vitamin B6 & B12", flag: "ok", note: "OK" },
-    ],
-  }),
-  clean_water: JSON.stringify({
-    ingredients: [
-      { name: "Purified Water", flag: "ok", note: "OK" },
-      { name: "Calcium Chloride", flag: "ok", note: "OK" },
-      { name: "Magnesium Sulfate", flag: "ok", note: "OK" },
-      { name: "Sodium Bicarbonate", flag: "ok", note: "OK" },
-    ],
-  }),
-};

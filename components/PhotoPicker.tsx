@@ -2,86 +2,45 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type SamplePack = {
-  id: string;
-  label: string;
-  title: string;
-  subtitle: string;
-  lines: string[];
-  accentColor: string;
-};
-
 type PhotoPickerProps = {
   label?: string;
   helperText?: string;
   buttonText?: string;
   loading?: boolean;
-  samples?: SamplePack[];
-  onSelectSample?: (sampleId: string) => void;
-  onCheck: (file: File) => void;
+  onCheck: (file: File, ocrText: string) => void;
 };
 
-function generateSamplePackFile(sample: SamplePack): Promise<File> {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 420;
-  const ctx = canvas.getContext("2d")!;
+declare global {
+  interface Window {
+    Tesseract?: {
+      recognize: (
+        image: File | Blob | string,
+        lang: string
+      ) => Promise<{ data: { text: string } }>;
+    };
+  }
+}
 
-  // Background
-  ctx.fillStyle = "#F8FAFC";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Card box
-  ctx.fillStyle = "#FFFFFF";
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = 3;
-  ctx.fillRect(36, 30, 568, 360);
-  ctx.strokeRect(36, 30, 568, 360);
-
-  // Top stripe
-  ctx.fillStyle = sample.accentColor;
-  ctx.fillRect(36, 30, 568, 68);
-
-  // Header text
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(sample.title, 60, 72);
-
-  // Subtitle
-  ctx.fillStyle = "#475569";
-  ctx.font = "600 16px sans-serif";
-  ctx.fillText(sample.subtitle, 60, 130);
-
-  // Divider
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(60, 148);
-  ctx.lineTo(580, 148);
-  ctx.stroke();
-
-  // Lines
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "18px monospace";
-  sample.lines.forEach((line, idx) => {
-    ctx.fillText(line, 60, 188 + idx * 36);
-  });
-
-  // Footer stamp
-  ctx.fillStyle = "#64748B";
-  ctx.font = "italic 13px sans-serif";
-  ctx.fillText("CheckAm Demo Sample Label", 60, 365);
-
-  return new Promise((resolve) => {
-    canvas.toBlob(
-      (blob) => {
-        const f = new File([blob!], `${sample.id}.jpg`, { type: "image/jpeg" });
-        resolve(f);
-      },
-      "image/jpeg",
-      0.9
-    );
-  });
+async function runBrowserOcr(file: File): Promise<string> {
+  if (typeof window === "undefined") return "";
+  try {
+    if (!window.Tesseract) {
+      await new Promise<void>((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src =
+          "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error("Failed to load OCR engine"));
+        document.head.appendChild(script);
+      });
+    }
+    if (!window.Tesseract) return "";
+    const result = await window.Tesseract.recognize(file, "eng");
+    return result?.data?.text || "";
+  } catch {
+    return "";
+  }
 }
 
 export default function PhotoPicker({
@@ -89,8 +48,6 @@ export default function PhotoPicker({
   helperText = "Make sure the text on the pack is sharp and well-lit.",
   buttonText = "Check now",
   loading = false,
-  samples = [],
-  onSelectSample,
   onCheck,
 }: PhotoPickerProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -101,7 +58,7 @@ export default function PhotoPicker({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
+  const [ocrRunning, setOcrRunning] = useState(false);
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -135,7 +92,9 @@ export default function PhotoPicker({
         }
       }, 50);
     } catch {
-      setCameraError("Camera access was denied or unavailable. Use Upload Photo or a Demo Sample below.");
+      setCameraError(
+        "Camera access was denied or unavailable. Please upload a photo or use the Live NAFDAC Lookup tab."
+      );
     }
   };
 
@@ -149,7 +108,9 @@ export default function PhotoPicker({
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
-        const capturedFile = new File([blob], "camera-capture.jpg", { type: "image/jpeg" });
+        const capturedFile = new File([blob], "camera-capture.jpg", {
+          type: "image/jpeg",
+        });
         setFile(capturedFile);
         setPreviewUrl(URL.createObjectURL(capturedFile));
         stopCamera();
@@ -162,22 +123,25 @@ export default function PhotoPicker({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
-    setActiveSampleId(null);
     setFile(selected);
     setPreviewUrl(URL.createObjectURL(selected));
   };
 
-  const handleUseSample = async (sample: SamplePack) => {
-    stopCamera();
-    setActiveSampleId(sample.id);
-    onSelectSample?.(sample.id);
-    const generated = await generateSamplePackFile(sample);
-    setFile(generated);
-    setPreviewUrl(URL.createObjectURL(generated));
+  const handleRunCheck = async () => {
+    if (!file) return;
+    setOcrRunning(true);
+    try {
+      const extractedText = await runBrowserOcr(file);
+      onCheck(file, extractedText);
+    } finally {
+      setOcrRunning(false);
+    }
   };
 
+  const busy = loading || ocrRunning;
+
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3">
+    <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
       <input
         ref={inputRef}
         type="file"
@@ -216,46 +180,76 @@ export default function PhotoPicker({
           </div>
         </div>
       ) : !previewUrl ? (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <div
             onClick={() => inputRef.current?.click()}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
-            className="w-full border-2 border-dashed border-[#0E4F4A]/35 bg-[#E6F2F1]/40 hover:bg-[#E6F2F1]/70 rounded-xl p-5 flex flex-col items-center justify-center text-center transition cursor-pointer"
+            className="w-full border-2 border-dashed border-[#0E4F4A]/35 bg-[#E6F2F1]/40 hover:bg-[#E6F2F1]/70 rounded-xl p-6 flex flex-col items-center justify-center text-center transition cursor-pointer"
           >
-            <div className="w-12 h-12 rounded-full bg-[#0E4F4A] text-white flex items-center justify-center mb-2.5 shadow-sm">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <div className="w-12 h-12 rounded-full bg-[#0E4F4A] text-white flex items-center justify-center mb-3 shadow-sm">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
                 />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"
+                />
               </svg>
             </div>
             <span className="font-semibold text-gray-900 text-sm">{label}</span>
             <span className="text-xs text-gray-500 mt-1">{helperText}</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="py-2 px-3 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5"
+              className="py-2.5 px-3 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5"
             >
-              <svg className="w-4 h-4 text-[#0E4F4A]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V4m0 0L8 8m4-4l4 4" />
+              <svg
+                className="w-4 h-4 text-[#0E4F4A]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V4m0 0L8 8m4-4l4 4"
+                />
               </svg>
               Upload Image
             </button>
             <button
               type="button"
               onClick={startCamera}
-              className="py-2 px-3 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5"
+              className="py-2.5 px-3 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5"
             >
-              <svg className="w-4 h-4 text-[#0E4F4A]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              <svg
+                className="w-4 h-4 text-[#0E4F4A]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                />
               </svg>
               Live Camera
             </button>
@@ -274,11 +268,10 @@ export default function PhotoPicker({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={loading}
+              disabled={busy}
               onClick={() => {
                 setFile(null);
                 setPreviewUrl(null);
-                setActiveSampleId(null);
               }}
               className="py-2.5 px-3 rounded-xl border border-gray-300 text-gray-700 text-xs font-medium hover:bg-gray-50 disabled:opacity-50"
             >
@@ -286,7 +279,7 @@ export default function PhotoPicker({
             </button>
             <button
               type="button"
-              disabled={loading}
+              disabled={busy}
               onClick={() => inputRef.current?.click()}
               className="py-2.5 px-3 rounded-xl border border-gray-300 text-gray-700 text-xs font-medium hover:bg-gray-50 disabled:opacity-50"
             >
@@ -294,14 +287,16 @@ export default function PhotoPicker({
             </button>
             <button
               type="button"
-              disabled={loading || !file}
-              onClick={() => file && onCheck(file)}
+              disabled={busy || !file}
+              onClick={handleRunCheck}
               className="flex-1 py-2.5 px-4 rounded-xl bg-[#0E4F4A] text-white text-sm font-semibold hover:bg-[#093834] disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
             >
-              {loading ? (
+              {busy ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Checking...
+                  {ocrRunning
+                    ? "Reading label text..."
+                    : "Querying NAFDAC Greenbook..."}
                 </>
               ) : (
                 buttonText
@@ -315,38 +310,6 @@ export default function PhotoPicker({
         <p className="text-xs text-[#C2372F] bg-[#F9DAD7]/60 px-3 py-2 rounded-lg">
           {cameraError}
         </p>
-      )}
-
-      {samples.length > 0 && (
-        <div className="pt-2 border-t border-gray-100">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
-            Or try a built-in demo pack photo:
-          </span>
-          <div className="grid grid-cols-2 gap-1.5">
-            {samples.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                disabled={loading}
-                onClick={() => handleUseSample(s)}
-                className={`py-2 px-2.5 rounded-xl text-left text-xs border transition ${
-                  activeSampleId === s.id
-                    ? "bg-[#0E4F4A] text-white border-[#0E4F4A]"
-                    : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                }`}
-              >
-                <div className="font-semibold truncate">{s.label}</div>
-                <div
-                  className={`text-[10px] truncate ${
-                    activeSampleId === s.id ? "text-emerald-100" : "text-gray-400"
-                  }`}
-                >
-                  {s.subtitle}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
       )}
     </div>
   );
